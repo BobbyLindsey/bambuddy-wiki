@@ -21,7 +21,7 @@ The maintenance tracker helps you:
 - **Schedule** recurring maintenance tasks
 - **Track** when maintenance was last performed
 - **Get notified** when maintenance is due
-- **Log** maintenance history
+- **Log** every reset with a comment, who did it and when, and export the log as CSV
 
 ---
 
@@ -39,8 +39,8 @@ Bambuddy includes common maintenance tasks:
 | **Check PTFE Tube** | Every 500 hours | All printers |
 | **Lubricate Carbon Rods** | Every 50 hours | X1/P1 |
 | **Clean Carbon Rods** | Every 100 hours | X1/P1 |
-| **Lubricate Steel Rods** | Every 50 hours | P2S |
-| **Clean Steel Rods** | Every 100 hours | P2S |
+| **Lubricate Steel Rods** | Every 50 hours | P2S/X2D/P3C |
+| **Clean Steel Rods** | Every 100 hours | P2S/X2D/P3C |
 | **Lubricate Linear Rails** | Every 50 hours | A1/H2D |
 | **Clean Linear Rails** | Every 100 hours | A1/H2D |
 
@@ -69,6 +69,10 @@ The H3C gets its own schedule, taken from Bambu Lab's [H3C maintenance guides](h
 
 These H3C task types are only listed while an H3C is in Bambuddy, so an install without one sees the same maintenance types as before.
 
+#### Bambu Lab P3C
+
+The P3C has steel rods and gets the steel-rod tasks above. **Lubricate Steel Rods**, **Clean Steel Rods** and **Check Belt Tension** link to Bambu Lab's own P3C guides. Bambu hasn't published a P3C maintenance schedule yet, so the intervals are the defaults.
+
 ### Hiding Default Types
 
 If a default maintenance type isn't relevant to your setup, you can remove it:
@@ -89,7 +93,7 @@ Create your own maintenance tasks:
 4. Set default interval
 5. Click **Save**
 
-Maintenance types are shared by all printers. Deleting a custom type removes it, with its maintenance history, from every printer, including printers of other teams when [printer access](authentication.md#printer-access) is limited.
+Maintenance types are shared by all printers. Deleting a custom type removes it from every printer, including printers of other teams when [printer access](authentication.md#printer-access) is limited. Its resets stay in the [maintenance log](#maintenance-log), under the task's name.
 
 ![Maintenance Settings](../assets/maintenance-2.png){ .screenshot }
 
@@ -110,6 +114,24 @@ Schedule based on calendar time:
 
 - Example: Check belts every 30 days
 - Counts calendar days regardless of usage
+
+### Number of Prints
+
+Schedule based on how many prints the printer has run ([#3086](https://github.com/maziggy/bambuddy/issues/3086)):
+
+- Example: Empty the purge chute every 50 prints
+- Every print that ran counts, whatever its outcome: completed, failed, stopped or cancelled. A failed print purges too. A queue job that was skipped never printed and does not count
+- A print counts once it has ended
+
+### Filament (g)
+
+Schedule based on the filament the printer has used:
+
+- Example: Clean the waste bin every 5000 g
+- Adds up the filament of every print that ran, with the same rules as **Number of Prints**
+- Shown in grams, and in kilograms from 1000 g
+
+The printer counts prints and grams up as each print ends, the way it counts print hours. Clearing the print log, or deleting archives with their statistics, does not take a print back. A print that has no archive, with auto-archive off, counts as a print but adds no grams, since its filament is not known. Both count from the last time the task was reset. A task that was never reset counts from the time it was set up on the printer, so a new task does not start out overdue because of older prints. Prints from before Bambuddy 1.3.3 are not counted.
 
 ---
 
@@ -140,25 +162,22 @@ Override default intervals per printer:
 
 ## :material-check-circle: Logging Maintenance
 
-### Marking Complete
+### Resetting a Task
 
-When you perform maintenance:
+When you have done a maintenance task:
 
-1. Go to **Maintenance** page
-2. Find the due/overdue item
-3. Click **Mark Complete**
-4. Optionally add notes
-5. Counter resets
+1. Go to the **Maintenance** page
+2. Expand the printer and find the task
+3. Click **Reset**
+4. Optionally add a comment: what you did, parts you replaced, anything you noticed (up to 10,000 characters)
+5. Click **Reset** in the dialog
 
-### Logging Details
+The task's interval starts again, and the reset is added to the printer's [maintenance log](#maintenance-log).
 
-Add information to maintenance logs:
+![Reset with a comment](../assets/maintenance-reset.png){ .screenshot }
 
-| Field | Description |
-|-------|-------------|
-| **Date** | When performed |
-| **Notes** | What you did |
-| **Parts** | Any parts replaced |
+!!! tip "Typed a comment?"
+    While the comment box has text, clicking outside the dialog or pressing ++esc++ doesn't close it, so a stray click can't throw your comment away. Use **Cancel** to close it.
 
 ---
 
@@ -193,30 +212,72 @@ Get notified when maintenance is due:
 
 - **Due Soon**: When threshold reached
 - **Overdue**: When interval exceeded
+- Checked after every print that ran, also a failed, stopped or cancelled one
 
 [:material-arrow-right: Notification setup](notifications.md)
 
 ---
 
-## :material-history: Maintenance History
+## :material-history: Maintenance Log
 
-View past maintenance for each printer:
+Every reset is logged with:
 
-### History Log
+| Field | Description |
+|-------|-------------|
+| **Task** | The maintenance task that was reset |
+| **Printer** | The printer it was done on |
+| **By** | Who reset it (when [authentication](authentication.md) is on) |
+| **When** | Date and time of the reset |
+| **Print hours** | The printer's print hours at that moment |
+| **Comment** | The optional comment from the reset dialog |
 
-| Date | Type | Notes |
-|------|------|-------|
-| Dec 14 | Clean Build Plate | IPA wipe |
-| Dec 10 | Lubricate Carbon Rods | Rails and screws |
-| Dec 1 | Clean Nozzle/Hotend | Replaced with 0.4mm |
+### Viewing a Printer's Log
 
-### Exporting History
+Click **Log** on a printer on the **Maintenance** page. It lists the printer's resets, newest first, 50 at a time; **Load more** shows older ones.
 
-Export maintenance logs for records:
+![Maintenance log](../assets/maintenance-log.png){ .screenshot }
 
-- CSV format
-- Date range selection
-- Per-printer or all printers
+### Exporting the Log
+
+- **Export CSV** in a printer's log downloads that printer's log
+- **Export log** at the top of the **Maintenance** page downloads the log of every printer you can see as one CSV, including printers that were deleted (if you can see every printer)
+
+The CSV has the columns *Performed at (UTC)*, *Printer*, *Task*, *Performed by*, *Print hours* and *Comment*. It opens in Excel and LibreOffice with accents and umlauts intact, and comments that start like a spreadsheet formula (`=`, `+`, `-`, `@`) are exported as text, so they can't run as formulas.
+
+### Deleted Printers, Tasks and Users
+
+Log entries keep the printer, task and user names they had at the time of the reset. Deleting a printer, a custom task or a user doesn't delete their entries: the log stays a record of what was done. A deleted printer's entries are in the **Export log** CSV.
+
+### Cleaning Up the Log
+
+Entries are kept until you delete them. To delete old entries:
+
+1. Click **Clean up** in a printer's log, or **Clean up log** at the top of the **Maintenance** page for every printer you can see
+2. Enter how old entries must be to be deleted, in days (at least 1; 365 by default)
+3. Click **Delete**
+
+To delete a single entry, for example a reset made by mistake, click the :material-delete: icon next to it in the log. The task stays reset; only the log entry is removed.
+
+![Cleaning up the log](../assets/maintenance-log-cleanup.png){ .screenshot }
+
+!!! warning "Deleting can't be undone"
+    A deleted entry is removed with its comment, including from the task's reset history. Export the log first if you want to keep a copy.
+
+### Permissions
+
+When [authentication](authentication.md) is on:
+
+| Action | Permission |
+|--------|------------|
+| View and export the log | `maintenance:read` |
+| Reset a task (and add a comment) | `maintenance:update` |
+| Clean up the log, delete an entry | `maintenance:delete` |
+
+A user whose [printer access](authentication.md#printer-access) is limited sees, exports and cleans up only the log of their printers, and not the entries of deleted printers.
+
+### Upgrading
+
+Resets made before the maintenance log existed are copied into it once, when you upgrade. They have no user, since none was recorded then.
 
 ---
 
@@ -237,9 +298,9 @@ Workshop X1C
 
 ### Quick Actions
 
-- **View Details**: See full maintenance info
-- **Mark Complete**: Log completed maintenance
-- **View History**: See past maintenance
+- **Expand**: See all of the printer's maintenance tasks
+- **Reset**: Log completed maintenance, with an optional comment
+- **Log**: See and export past maintenance
 
 ---
 

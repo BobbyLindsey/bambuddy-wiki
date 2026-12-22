@@ -43,6 +43,10 @@ Fill in the required information:
 | **Access Code** | 8-character code from Developer Mode | `12345678` |
 | **Serial Number** | Your printer's serial number | `01P00A000000001` |
 
+### Finding the access code
+
+The access code is the printer's 8-character LAN code. The printer shows it on its screen once LAN Only Mode and Developer Mode are on (see [Enabling Developer Mode](index.md#enabling-developer-mode)). It changes every time these modes are switched off and on again, so update it in Bambuddy if the printer stops connecting after that.
+
 !!! tip "Finding Serial Number"
     The serial number format varies by model:
 
@@ -50,6 +54,9 @@ Fill in the required information:
     - **P1 Series**: Starts with `01P`
     - **A1 Series**: Starts with `01A`
     - **H2 Series**: Starts with `03W`
+
+!!! tip "DHCP and changing addresses"
+    A DHCP reservation on your router keeps a printer at one address. Without one, a printer can come back at a different address. When it does, Bambuddy notices and offers the new address on the printer card. See [Printer Address Changes](../features/monitoring.md#printer-address-changes).
 
 ### Step 3: Save and Connect
 

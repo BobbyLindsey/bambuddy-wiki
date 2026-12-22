@@ -53,12 +53,9 @@ Monitor material consumption:
 
 ### Print Activity Calendar
 
-GitHub-style contribution calendar:
+Set both dates to see hourly print counts for a range of one to seven days, including the start and end. For longer ranges, each square represents one day. The color intensity shows how many prints occurred that day. Hover over a square to see the count.
 
-- Daily print activity heatmap
-- Color intensity = number of prints
-- Click any day to see prints
-- Identify printing patterns
+The daily calendar starts on the Sunday on or before the selected start and runs through the end date, or through today if you set only a start. With **All Time**, the calendar shows the last 3, 6 or 12 months, depending on the widget size. Set only an end date to see the same window ending on that day.
 
 ### Quick Stats
 
@@ -251,7 +248,7 @@ To enable cost tracking:
    - Vendor (optional)
 3. Statistics calculate costs automatically
 
-### Cost Calculation
+### Cost per Print { #cost-calculation }
 
 ```
 Print Cost = (Filament Used in grams / 1000) × Cost per kg
@@ -277,6 +274,21 @@ Wear Cost = Print duration in hours × Wear cost per printing hour
 - Like energy, the archive card shows the first print's wear; every reprint has its own figure in the Print Log.
 - Wear appears on the archive card (:material-wrench: icon), as a hidden **Wear Cost** column in the Print Log, as a Quick Stats tile, in project totals and in the measured cost of a [batch order](print-queue.md).
 - Charges in [Billing](billing.md) stay filament only. Wear is part of what a print costs you, not something Bambuddy bills.
+
+#### Abrasive Filaments
+
+Carbon and glass fibre filaments wear a nozzle much faster than PLA. A printer can have a second rate for them, **Abrasive wear cost per printing hour**, in the same **Edit** dialog. A print pays it for the abrasive share of its filament weight and the normal rate for the rest:
+
+```
+Wear Cost = Print duration in hours × (Wear cost per printing hour × non-abrasive share
+                                       + Abrasive wear cost per printing hour × abrasive share)
+```
+
+For example, a 2 hour print on a printer with 0.25 and 1.00, where 25 g of its 100 g are PA-CF: 2 × (0.25 × 0.75 + 1.00 × 0.25) = 0.88. A large PLA print with a small CF part only pays extra for that part.
+
+- **Which filaments count:** the ones Bambu Studio wants a hardened steel nozzle for (its `required_nozzle_HRC` is above a stainless steel nozzle's): Bambu's CF and GF filaments, PET-CF, PPS-CF and PLA Glow among them. Any filament whose type ends in **-CF** or **-GF** counts too, which covers ABS-GF, ASA-CF and other brands' fibre filaments.
+- **The share** comes from the sliced file: the grams of each filament on the plate that printed. Without the file, the archive's filament types decide only when all of them are abrasive; a mix of unknown weights pays the normal rate.
+- Leave it empty to charge abrasive filament at the normal rate. A print still has one wear cost, shown in the Print Log, on the archive card and in [Billing](billing.md).
 
 ### Recalculate Costs
 

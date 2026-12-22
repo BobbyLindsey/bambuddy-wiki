@@ -1,4 +1,6 @@
 ---
+search:
+  exclude: true
 title: Home
 description: Bambuddy - Self-hosted print archive and management system for Bambu Lab 3D printers
 hide:
@@ -6,15 +8,11 @@ hide:
   - toc
 ---
 
-<style>
-.md-typeset h1 { display: none; }
-</style>
-
 <div class="hero" markdown>
 
 <div markdown>
 
-# Your Printers.<br>No Cloud.<br>Your Rules.
+# Your Printers.<br>No Cloud.<br>Your Rules. { .bb-hero-title }
 
 **Bambuddy** is a self-hosted command center for Bambu Lab 3D printers — from one A1 to an entire print farm. Monitor your fleet in real-time, archive every print automatically, slice and queue jobs locally, and take control of your 3D printing workflow.
 
@@ -26,7 +24,7 @@ hide:
 
 [:material-rocket-launch: Try the Live Demo](https://demo.bambuddy.cool){ .btn .btn-primary target=_blank }
 [Get Started :material-arrow-right:](getting-started/index.md){ .btn .btn-secondary }
-[View on GitHub :material-github:](https://github.com/maziggy/bambuddy){ .btn .btn-secondary }
+[:material-github: GitHub](https://github.com/maziggy/bambuddy){ .bb-hero-link }
 
 !!! tip "Try Bambuddy in your browser"
     A fresh, fully working Bambuddy instance spawns in ~10 seconds at **[demo.bambuddy.cool](https://demo.bambuddy.cool)** — no install, no signup, 30-minute session. Pre-loaded with simulated printers, archives, queue items, and inventory so every page has something to explore.
@@ -41,62 +39,9 @@ hide:
 
 ---
 
-## :material-nfc-variant: NEW: SpoolBuddy — NFC Spool Management
+<div id="bb-latest-release" class="bb-latest" data-index="releases/index.json" data-releases="reference/releases/" markdown>
 
-<div class="spoolbuddy-announce" markdown>
-<div class="spoolbuddy-announce-content" markdown>
-
-**Tap. Identify. Track.** SpoolBuddy is a dedicated hardware companion for Bambuddy — a Raspberry Pi-powered touchscreen kiosk with NFC reader and load cell that identifies your filament spools instantly.
-
-- :material-tag-multiple: **Works with any spool** — Not just Bambu Lab — tag and track filament from any brand
-- :material-nfc: **Write your own NFC tags** — Assign any spool to a tag directly from the touchscreen
-- :material-scale: **Built-in scale** — Real-time spool weight tracking with load cell
-- :material-monitor: **7" touchscreen kiosk** — Dedicated always-on display for your print station
-
-[Build Your Own :material-arrow-right:](spoolbuddy/index.md){ .btn .btn-primary }
-
-</div>
-<div class="spoolbuddy-announce-image">
-<img src="assets/spoolbuddy-preview.png" alt="SpoolBuddy Preview">
-</div>
-</div>
-
----
-
-## :material-printer-3d-nozzle-outline: NEW: Integrated Slicing
-
-<div class="feature-card highlight" markdown>
-
-**Slice STL and 3MF files server-side &mdash; no desktop slicer needed.** Bambuddy's optional slicer-api sidecar runs OrcaSlicer or Bambu Studio headlessly inside Docker. The **Slice** button in File Manager, Archives, and the MakerWorld page produces a ready-to-print `.gcode.3mf` in the same folder &mdash; one click away from dispatch.
-
-- :material-cursor-pointer: **One-click Slice button** &mdash; from File Manager, Archives, MakerWorld imports, and the print queue
-- :material-layers-triple: **Per-AMS-slot filament dropdowns** &mdash; multi-color plates render one picker per slot the print actually uses, auto-matched against your imported / Orca Cloud / Bambu Cloud / standard presets
-- :material-sort: **Preset lookup order** &mdash; Imported &rarr; Orca Cloud &rarr; Bambu Cloud &rarr; Standard, so a locally-imported preset always wins over a cloud entry of the same name
-- :material-cellphone: **Headless-friendly** &mdash; runs on your NAS, mini-PC, or RPi; no desktop slicer install needed for one-click print
-- :material-flash: **Reuses existing dispatch** &mdash; sliced result drops into the library, ready for the plate picker, AMS mapper, and queue
-
-Closes the workflow gap that kept users on a desktop machine just to slice a quick re-print.
-
-[Setup Guide :material-arrow-right:](features/slicer-api.md){ .md-button .md-button--primary }
-
-</div>
-
----
-
-## :globe_with_meridians: Remote Printing with Proxy Mode
-
-<div class="feature-card highlight" markdown>
-
-**Print from anywhere in the world!** Bambuddy's new Proxy Mode acts as a secure relay between your slicer and printer.
-
-- :lock: **End-to-end TLS encryption** — Your print data is encrypted from slicer to printer
-- :earth_americas: **No cloud dependency** — Direct connection through your own Bambuddy server
-- :key: **Uses printer's access code** — No additional credentials needed
-- :zap: **Full-speed printing** — FTP and MQTT protocols proxied transparently
-
-Perfect for remote print farms, traveling makers, or accessing your home printer from work.
-
-[Setup Guide :material-arrow-right:](features/virtual-printer.md#proxy-mode-remote-printing){ .md-button .md-button--primary }
+**Latest release:** see the [Release History](reference/releases.md) for everything that is new.
 
 </div>
 
@@ -167,6 +112,7 @@ Spoolman filament sync, Bambu Cloud profiles, K-profiles (pressure advance), ext
 | **H3 Series** | H3C |
 | **P1 Series** | P1P, P1S |
 | **P2 Series** | P2S |
+| **P3 Series** | P3C |
 | **A1 Series** | A1, A1 Mini |
 | **A2 Series** | A2L |
 

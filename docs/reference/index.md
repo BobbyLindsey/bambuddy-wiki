@@ -1,4 +1,6 @@
 ---
+search:
+  exclude: true
 title: Reference
 description: Technical reference documentation
 ---
@@ -36,6 +38,11 @@ Quick reference for all keyboard shortcuts in Bambuddy.
 <div class="feature-card" markdown>
 ### [:material-printer-3d: Supported Printers](printers.md)
 Compatibility information for Bambu Lab printer models.
+</div>
+
+<div class="feature-card" markdown>
+### [:material-history: Release History](releases.md)
+Every release with its new features, improvements and fixes. Search and filter by type and version.
 </div>
 
 </div>

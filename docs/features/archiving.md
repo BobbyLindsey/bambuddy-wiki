@@ -82,9 +82,9 @@ Once the viewer is open, a **plate switcher** in its header moves between the pl
     - **Filament** (the default) shows the print in the colours you assigned at slice time, so a multi-material model looks like what will come off the plate.
     - **Feature** gives walls, sparse and solid infill, bridges, supports, skirt, gap fill, ironing and the prime tower each their own colour — the slicer's own palette, so it matches what you are used to.
     - **Height** and **Width** shade the toolpath along a graduated scale, for spotting a variable layer height or an unexpectedly thin wall.
-- **Hide what is in the way** - Every entry in the legend is a switch. Click a filament or a feature to take it out of the view; it is removed rather than merely hidden, so it stops covering whatever sits behind it and you can look inside a part without its supports in the way. Click again to bring it back.
+- **Hide what is in the way** - Every entry in the legend is a switch. Click a filament or a feature to take it out of the view; it is removed rather than merely hidden, so it stops covering whatever sits behind it and you can look inside a part without its supports in the way. Click again to bring it back. In Filament view, all 16 filament slots can be hidden individually.
 - **Layer range** (right side) - Two handles, so you can isolate a band of layers rather than only cap the top.
-- **Travel moves** - Off by default; switch on to see where the nozzle moves without printing.
+- **Travel moves** - Off by default; switch on to see where the nozzle moves without printing. The preview follows absolute and relative XYZ moves, for straight lines and arcs. Text after a semicolon on a move is ignored. Full-line slicer annotations still mark layers and feature types.
 - **Mouse** - Left-drag to rotate, scroll to zoom, right-drag to pan
 - **Bed size** - Automatically matches the printer model the archive was sliced for (H2D → 350 × 320 × 325 mm, X1C/P1S → 256³, A1 → 256³, etc.), no configuration needed
 
@@ -188,7 +188,7 @@ Each archive displays as a card with key information:
 - **Project** - Assigned project badge
 - **Uploaded by** - Username who uploaded (when authentication is enabled)
 - **N prints badge** - Orange badge shown when this archive has been printed more than once. Click it to open the [archive window](#the-archive-window) with every print of it.
-- **AMS mapping saved badge** - Green badge shown when the archive carries the AMS slots the slicer itself picked, saved by a virtual printer with [Save AMS mapping](virtual-printer.md#print-queue-mode-save-ams-mapping) on. It names the printer the slots were resolved against, because tray numbers only mean something on that printer — see [Reuse the slicer's saved mapping](#reuse-the-slicers-saved-mapping) below.
+- **AMS mapping saved badge** - Green badge shown when the archive carries the AMS slots the slicer itself picked, saved by a virtual printer with [Save AMS mapping](virtual-printer.md#queue-mode-save-ams-mapping) on. It names the printer the slots were resolved against, because tray numbers only mean something on that printer — see [Reuse the slicer's saved mapping](#reuse-the-slicers-saved-mapping) below.
 
 Click a card (or the name in the list view) to open the [archive window](#the-archive-window). The buttons and badges on a card still do what they say, and the right-click menu is unchanged.
 
@@ -260,6 +260,12 @@ The cost follows the new weight, priced the way **Recalculate Costs** prices it 
 
 Later prints of an archive are charged from its cost and weight, so setting either takes `archives:update_all`. With `archives:update_own` you can type a weight in only for an archive that archived without its 3MF and has no weight yet: it cannot be printed again. Everywhere else the field is locked. The cost is then priced only if the archive had none either. See [Authentication](authentication.md#ownership-based-permissions).
 
+### Attaching the print file afterwards
+
+When Bambuddy cannot find a print's file, the archive is kept with the name and timing alone. The printer never says what the file on the card is called: for a print started from the slicer it reports the project's title and the plate (`plate_2.gcode`). So a file saved under another name, for example one renamed in Bambu Studio's **Send** dialog, is not found.
+
+For such an archive the context menu offers **Attach Print File**. Upload the sliced `.gcode.3mf` the print used, and the archive is filled in as if the file had been found: thumbnail, filament, slicer settings, and **Print** works again. The file must be sliced and must hold the plate the printer reported. A project that was never sliced, or a file without that plate, is refused. For a finished print nothing is deducted from a spool: its filament was charged when it finished.
+
 !!! note "An archive that has its 3MF"
     The field is editable there too with `archives:update_all`, but on those archives the 3MF stays the authority: when the archive records which plate was printed, a later print of it takes its weight from that plate in the 3MF, not from what you typed, and its cost is scaled to that weight.
 
@@ -270,7 +276,7 @@ Each archive card has action buttons at the bottom for quick access:
 | Button | Description |
 |--------|-------------|
 | **Print** | Open the print modal to choose ASAP, Queue, Schedule |
-| :material-open-in-new: | Open in Slicer (Bambu Studio or OrcaSlicer — set via **Settings → Workflow → Slicer → Open in Slicer**, which can differ from the API slicer) |
+| :material-open-in-new: | Open in Slicer (Bambu Studio or OrcaSlicer — set via **Settings → Workflow → Slicer & Pipelines → Slicer → Open in Slicer**, which can differ from the API slicer) |
 | :material-web: | Open external link (if set) |
 | :material-cube-outline: | 3D Preview |
 | :material-download: | Download 3MF file |
@@ -324,7 +330,7 @@ A print the printer reports as *Completed* can still be scrap — warped, out of
 ### Opting In
 
 - **Per print**: in the print dialog under *Print Options*, enable **Ask for Outcome**. The flag travels with the queue item and sticks to the archive, so a reprint of that archive asks again.
-- **Global default**: *Settings → Workflow → Queue & Dispatch → Default Print Options → Ask for Outcome* pre-sets the toggle for new prints. Off by default — nothing changes unless you opt in.
+- **Global default**: *Settings → Workflow → Printing → Default Print Options → Ask for Outcome* pre-sets the toggle for new prints. Off by default — nothing changes unless you opt in.
 - **Prints Bambuddy did not start**: a print started at the printer, in Bambu Studio or in the Handy app has no queue item to carry the flag, so it is never asked about — unless *Also ask for prints started outside Bambuddy* (in the same card) is on, which gives those archives the same prompt. Also off by default, and it never overrides a queue item that has *Ask for Outcome* switched off.
 
 ### Answering
@@ -398,6 +404,9 @@ Compact table view for data-focused browsing:
 - Three-dot menu for full context menu access
 - Best for managing large archives
 
+!!! tip "Page controls at the top"
+    In the grid and list views the page controls (page number, previous / next and page size) appear above the results as well as below them when there is more than one page, so you can change page without scrolling to the bottom first ([#3079](https://github.com/maziggy/bambuddy/issues/3079)).
+
 ### Calendar View
 
 Browse prints by date:
@@ -434,6 +443,7 @@ Right-click (or long-press on mobile) for quick actions:
 | :material-pencil: **Edit Details** | Modify name, notes, etc. |
 | :material-download: **Download 3MF** | Get the original file |
 | :material-file-video: **Download print videos** | Find and download the print's timelapse and `/ipcam` footage (see [Downloading Print Videos](#downloading-print-videos)) |
+| :material-upload: **Attach Print File** | For an archive without its 3MF: upload the sliced file to fill it in (see [Attaching the print file afterwards](#attaching-the-print-file-afterwards)) |
 | :material-upload: **Upload Timelapse** | Manually attach a timelapse video |
 | :material-delete: **Remove Timelapse** | Remove attached timelapse |
 | :material-cube-outline: **Upload/Replace F3D** | Attach Fusion 360 design file |
@@ -464,7 +474,7 @@ The checkbox is opt-in per delete — it resets to off every time the dialog clo
 
 ### Linked queue items are removed with the archive
 
-When you delete an archive that has queue items pointing at it (for example, a multi-plate Send All from a slicer enqueued **one item per plate** &mdash; see [Send All on multi-plate projects](virtual-printer.md#print-queue-mode-send-all-on-multi-plate-projects)), the delete cascades to every linked row in the print queue regardless of status. Both the default (soft) and the checkbox (hard) delete paths behave the same way &mdash; the queue rows are removed, not left behind as orphan "cancelled" entries.
+When you delete an archive that has queue items pointing at it (for example, several plates of a multi-plate archive queued for reprinting), the delete cascades to every linked row in the print queue regardless of status. Both the default (soft) and the checkbox (hard) delete paths behave the same way &mdash; the queue rows are removed, not left behind as orphan "cancelled" entries.
 
 Before the dialog closes, Bambuddy queries the archive for any related queue items:
 
@@ -517,7 +527,7 @@ When the archive carries a saved slicer AMS pick — see the **AMS mapping saved
 
 **The button only appears on the printer the mapping belongs to.** A tray number means nothing on a different machine, so selecting another printer hides the button and the panel auto-matches as usual — even though the archive card still shows the badge. The badge is a property of the archive; the button depends on what you are printing to.
 
-It also appears when you edit a still-pending queue item, since that is the same panel. Library files never have one: a saved mapping comes from a virtual printer upload, and library files are not archived that way.
+It also appears when you edit a still-pending queue item, since that is the same panel. A saved mapping comes only from a Queue-mode virtual printer with **Save AMS mapping** on: it stays on the queue job until the job prints, and then goes onto the archive that print makes. Files added to the queue from the File Manager by hand never have one.
 
 !!! note "It does not re-check the spool"
     The saved mapping records a tray number, not a spool. If you have swapped the filament in that tray since the original print, the button will still select it. Use **Re-read** and the per-slot dropdown if you are not sure what is loaded.
@@ -656,12 +666,12 @@ This also covers prints that fail or are cancelled: the printer saves the video 
 
 If the printer's card cannot be read when the print starts (for example while its file service is in the FTPS handshake cool-off), Bambuddy reads it again while the print runs, but only if the print is recording a timelapse. It tries again after two minutes and doubles the wait after each failed try, up to 30 minutes. After five failed tries in a row it stops for that print, so a printer whose file service has stopped answering is not asked over and over. Until the card has been read, Bambuddy does not know which videos were there before. If the print ends first and several unclaimed videos are on the printer, none is attached automatically: they stay on the printer, and you can pick the right one with [Scan for Timelapse](#scan-for-timelapse). A single video is still attached as usual.
 
-!!! info "The video is removed from the printer"
-    Once a timelapse has been downloaded in full and attached to its archive, Bambuddy deletes it from the printer's storage. Your copy lives in the archive, where you can watch, edit, download or delete it. This keeps the printer's card from filling up with old videos — a real problem on P1-series printers, where each print writes a large AVI — and it keeps the folder down to videos Bambuddy has not claimed yet, so the next print's video is unambiguous.
+!!! info "Removing the video from the printer"
+    By default the timelapse stays on the printer's storage after Bambuddy has attached its copy to the archive. To have it deleted from the printer instead, turn on **Delete timelapses from the printer after archiving** under **Settings > General > Archive Settings** ([#2842](https://github.com/maziggy/bambuddy/issues/2842)). That keeps the printer's card from filling up with old videos, a real problem on P1-series printers, where each print writes a large AVI.
 
     The delete only happens after the transfer has been verified: the download is checked against the file size the printer reported, and the file is checked again afterwards to confirm the printer has finished writing it. If a download comes up short, or the video is still growing, the printer keeps its copy and Bambuddy tries again.
 
-    If you would rather keep videos on the printer as well, download them from the printer's card directly before or after the print — Bambuddy does not have a setting for this.
+    With the setting off, move the videos off the card yourself: over FTP, or by selecting the files in the printer's file manager and downloading them as a ZIP. Keeping old videos on the card does not confuse which video belongs to which print: Bambuddy compares against the videos that were already on the card when the print started. Watch the free space on P1-series printers.
 
 !!! tip "Your archive may gain a second photo"
     When a print records a timelapse, the best finish photo is the video's last frame — the printer stops recording while the toolhead is parked and before the end G-code lowers the bed, so it shows the finished print head-on. A photo taken live at that moment catches an already-lowered plate instead.
@@ -927,7 +937,7 @@ Need to clean up right now? The Archives page header has a **Purge old** button 
 
 ### How "old" Is Measured
 
-The threshold is based on **the most recent time each archive was printed**, not its original creation date. When you reprint an archive Bambuddy reuses the same row and refreshes its completed-at timestamp, so reprinting a two-year-old archive yesterday moves its age clock back to yesterday. In practice: only archives you haven't actually used in a while get purged.
+The threshold is based on **the most recent time each archive was printed**, not its original creation date. When you reprint an archive Bambuddy reuses the same row and refreshes its completed-at timestamp, so reprinting a two-year-old archive yesterday moves its age clock back to yesterday. In practice: only archives you haven't actually used in a while get purged. Favourite archives are never purged, however old.
 
 ### What Gets Deleted
 
@@ -947,8 +957,8 @@ Everything goes through the same safety-checked path as the single-archive delet
 
 If you want to make sure certain prints survive the purge:
 
-- **Download them first** — the 3MF and thumbnail are easy to grab individually.
-- **Favourite them** *(planned)* — a future release may exclude favourited archives from auto-purge.
+- **Favourite them** — favourite archives are never purged, by **Purge archives now** or by auto-purge, in either mode. The purge preview says how many favourites it keeps.
+- **Download them** — the 3MF and thumbnail are easy to grab individually.
 
 Auto-purge is off by default on new installs, so nothing disappears until you opt in.
 

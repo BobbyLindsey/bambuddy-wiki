@@ -432,6 +432,22 @@ Configure your MQTT broker in **Settings** > **Network** (same broker used for M
 | **Topic** | MQTT topic for energy data | `zigbee2mqtt/shelly/energy` |
 | **JSON Path** | Path to energy value in JSON | `energy_l1` |
 | **Multiplier** | Unit conversion | `1.0` or `0.001` for Wh→kWh |
+| **Energy JSON Path (lifetime)** | Path to a **cumulative** counter in the same topic that never resets | `ENERGY.Total` |
+| **Lifetime Multiplier** | Unit conversion for the lifetime counter | `1.0` or `0.001` for Wh→kWh |
+
+!!! warning "Set the lifetime path for per-print energy"
+    A print's energy is what the counter went up by between its start and its
+    end. Many devices publish a **daily** counter that drops back to zero at
+    midnight (Tasmota's `ENERGY.Today`), and a print that runs past midnight
+    then came out with no energy at all, or too little. Put the counter that
+    never resets (Tasmota's `ENERGY.Total`) in **Energy JSON Path (lifetime)**,
+    and per-print energy, the Statistics page and its date filters use it.
+
+    Without a lifetime path, Bambuddy uses the energy value above as both
+    today's and the lifetime counter, as before. That is right when the topic
+    carries a lifetime counter. With a lifetime path and no daily path,
+    Bambuddy works out Today and Yesterday from the lifetime counter, which
+    takes a day or two of readings to fill in.
 
 **State Monitoring (Optional):**
 
@@ -453,6 +469,16 @@ Configure your MQTT broker in **Settings** > **Network** (same broker used for M
     - Power Path: `power_l1`
     - Energy Topic: `zigbee2mqtt/shelly-working-room`
     - Energy Path: `energy_l1`
+
+!!! example "Tasmota Example"
+    A Tasmota publishes power and both energy counters in one message on
+    `tele/<device>/SENSOR`:
+
+    - Power Topic: `tele/tasmota_plug/SENSOR`
+    - Power Path: `ENERGY.Power`
+    - Energy Topic: `tele/tasmota_plug/SENSOR`
+    - Energy Path: `ENERGY.Today`
+    - Energy JSON Path (lifetime): `ENERGY.Total`
 
 !!! example "Separate Topics Example"
     If your device publishes to different topics:
@@ -685,6 +711,8 @@ that is why a job is waiting, its waiting reason says so explicitly --
 `Offline, no Auto On smart plug: X1C-2` -- rather than the plain `Offline:`
 used for printers Bambuddy can bring back itself.
 
+When the plug fails to switch a printer on, the queue's [To Do List](print-queue.md#to-do-list) shows **Printer did not power on** for that printer while a job waits for it.
+
 ### Auto Power Off
 
 Automatically turn off after prints:
@@ -696,6 +724,9 @@ Automatically turn off after prints:
         - **Nozzle**: the nozzle below **Nozzle threshold (°C)** (30–100, default 70). On a dual-nozzle H2, both nozzles.
         - **Bed**: the bed below **Bed threshold (°C)** (20–100, default 35)
 3. After the print completes, Bambuddy waits as set and turns off the plug. If a print starts in the meantime, the plug stays on.
+
+!!! note "Not while an AMS dries"
+    Turning the plug off would stop a drying cycle, so an auto-off waits while any AMS on the printer dries, also one started on the printer or in Bambu Handy ([#3660](https://github.com/maziggy/bambuddy/issues/3660)). Once the last cycle has ended, the plug goes off after the **Drying delay** when [Auto Off After Drying](#auto-off-after-ams-drying) is on, else after the **Delay (minutes)** above. The same goes for a queue job's **Power off printer when done**. A print that starts meanwhile still keeps the plug on.
 
 The nozzle cools in a few minutes, the bed much later. Pick **Bed** when the printer should stay powered until the print can come off a cool bed.
 
@@ -723,8 +754,10 @@ Bambuddy detects drying completion at the MQTT layer by watching for the AMS `dr
 - :material-check: Ambient (humidity-threshold) auto-drying
 - :material-check: Manually-started drying from the printer card
 
+A cycle cut off while the printer was out of sight, for example by a power loss, is not a finished cycle and switches nothing off ([#3662](https://github.com/maziggy/bambuddy/issues/3662)). Bambuddy tells it apart on the printer's first report after the gap: the cycle was cut off when its countdown could not have run out in that time, or when Bambuddy switched the plug off under it. A cycle that could have finished while the printer was unreachable still counts as finished.
+
 !!! note "Per-AMS routing"
-    The trigger is **plug-vs-printer-level**, not per-AMS. If your printer has multiple AMS units on one plug, the auto-off fires whenever **any** of them finishes a cycle. Per-AMS targeting (separate plug for AMS only, or different plugs for AMS 0 vs AMS 1 on dual-AMS printers) is not currently supported.
+    The trigger is **plug-vs-printer-level**, not per-AMS. If your printer has multiple AMS units on one plug, the auto-off starts whenever **any** of them finishes a cycle, and waits while another one still dries. Per-AMS targeting (separate plug for AMS only, or different plugs for AMS 0 vs AMS 1 on dual-AMS printers) is not currently supported.
 
 ### Safety Checks
 
@@ -732,6 +765,7 @@ Auto power-off includes safety checks:
 
 - :material-check: Only triggers after successful prints
 - :material-check: Waits for cooldown
+- :material-check: Waits while an AMS dries
 - :material-check: Checks for queued prints
 - :material-check: Verifies printer is idle
 

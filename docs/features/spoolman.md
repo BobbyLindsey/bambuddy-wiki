@@ -99,6 +99,8 @@ With the toggle off:
 
 **Sync** and **Sync all** unassign a slot that reads empty, except while its printer is printing (a runout reads empty too) and when the AMS reports a spool in it anyway (a spool without filament data, for example).
 
+A slot that reports an RFID tag that no Spoolman spool has is unassigned too, automatically and with **Sync**: another spool went straight into it, so it never read empty. This doesn't happen while the printer is printing. The "New filament detected" prompt then offers to add the new spool.
+
 ### Bulk actions
 
 Spoolman-mode users get the same bulk actions documented in the Inventory page — select multiple spools in the Inventory table to bulk-edit fields, archive / restore, delete, or reset the "Total Consumed" counter in a single call. See [Inventory → Bulk actions](inventory.md#bulk-actions) for the full action set. The bulk-edit endpoint loops your selection through the same per-spool update path, so Spoolman's filament-linking, vendor resolution, and extra-dict behaviour are identical to single-spool edits.
@@ -193,6 +195,27 @@ old one is charged up to that layer, the new one from there, weighed by the
 filament the G-code feeds in each part. A slot that had no spool when the print
 started is charged to the spool you assign, for the whole print.
 
+#### A spool that runs out with AMS Filament Backup on
+
+With [AMS Filament Backup](ams.md#ams-filament-backup) on, the AMS carries on
+from a matching spool in another slot when one runs out. Bambuddy splits the
+filament between the two spools at the layer of the switch and charges the
+spool in the backup slot its share; nothing needs to be assigned by hand. The
+split is weighed by the filament the G-code feeds in each part when the 3MF has
+per-layer G-code, by layer otherwise, and a cancelled or failed print is split
+up to the layer it stopped at. In a print with several filaments only the
+filament that switched is split, the others stay on their slots. That needs the
+AMS mapping from print start; without it, or when the printer's tray log doesn't
+fit a backup switch (a filament fed from the external spool, a tray two
+filaments share, a backup tray of another material or colour, a filament going
+back and forth between two trays), the filament is charged to its mapped slot in
+full and the log says why. A slot whose spool was empty when the print started
+goes to its backup from the first layer: when the printer loads a tray during
+the print before any of the print's own, it is taken as the backup of the
+filament whose slot the log never names (with several, the one of its material
+and colour), charged that filament from the layer it was loaded, and not
+charged again from its remaining %.
+
 #### Disable AMS Estimated Weight Sync
 
 By default, Bambuddy syncs AMS weight estimates to Spoolman. If you prefer Spoolman's own usage-based tracking:
@@ -213,6 +236,8 @@ When a print fails or is cancelled, filament was still consumed. Enable partial 
 2. Enable **Report Partial Usage for Failed Prints**
 3. Bambuddy calculates filament used via per-layer G-code analysis up to the exact failure layer
 4. Falls back to linear scaling (total estimate × progress%) if layer data is unavailable
+
+The estimate works with the slicer's **Use relative E distances** setting on or off. If the file switches extrusion modes or resets the extruder position, Bambuddy still counts only the filament fed up to the stopping layer.
 
 ---
 
@@ -243,7 +268,7 @@ When Spoolman data is used, the hover card displays "(Spoolman)" next to the fil
 
 Spoolman stores how much filament a full spool holds in two places: the spool's own **Initial Weight**, and the filament's **Weight** as the catalogue value. One filament can have spools of different sizes, so Bambuddy uses the spool's **Initial Weight** and falls back to the filament's **Weight** only when the spool has none.
 
-This is the **Label Weight** in the spool form. It is used for the fill level, for **Sync Weights from AMS** (the AMS percentage is a percentage of this spool), and for print cost. Changing it in the spool form changes only that spool; the filament and any other spools of it are left alone.
+This is the **Label Weight** in the spool form. It is used for the fill level, for **Sync Weights from AMS** (the AMS percentage is a percentage of this spool), for the spool size Bambuddy sends to the printer (see [Remaining weight on the printer](#remaining-weight-on-the-printer)), and for print cost. Changing it in the spool form changes only that spool; the filament and any other spools of it are left alone.
 
 The **Cost per kg** in the spool form is stored in Spoolman as the spool's **Price**, which Spoolman treats as the price of the whole spool. Bambuddy converts between the two using the spool's size, so 25 per kg on a 250 g spool is stored as a price of 6.25.
 
@@ -257,6 +282,22 @@ When you weigh a spool in Bambuddy or on a SpoolBuddy scale, the remaining weigh
 4. 250 g, if none of the three is set
 
 The **Empty Spool Weight** shown in the spool form comes from the same order. Setting it once on the vendor covers every spool of that vendor that has no weight of its own.
+
+### Remaining weight on the printer
+
+A spool without a Bambu Lab RFID tag tells the printer nothing about how much filament is on it, so the printer's screen and Bambu Studio show no amount for its slot. On printers that let you set a slot's remaining weight, Bambuddy sends it from Spoolman when you assign a spool to a slot: the spool's size ([Label Weight](#spool-size-label-weight)) and its remaining weight, in grams. This is the same setting Bambu Studio offers in a slot's filament dialog. The [built-in inventory](inventory.md#remaining-weight-on-the-printer) sends it the same way.
+
+- **Printers**: those whose Bambu Studio profile allows editing the remaining weight. At the moment those are the **H3C** and the **P3C**.
+- **Bambu Lab spools** get Spoolman's figure too, in place of the printer's own estimate. As in Bambu Studio, at most 1000 g remaining is sent for them. No weight is sent to a slot whose tag belongs to a different spool in Spoolman.
+- **Order**: the weight is sent once the printer has accepted the slot's filament settings. If the printer refuses those, no weight is sent.
+- **Skipped**: the external inputs (**Ext-1** to **Ext-9**), and spools whose size or remaining weight Spoolman doesn't have. Both have to be between 1 g and 10000 g.
+
+The printer doesn't always keep the weight when the spool comes out: a spool without a tag can show no amount again when it is back, and a Bambu Lab spool the printer's own estimate. Bambuddy sends Spoolman's weight again once the spool is back in its slot, once for each time the spool is loaded. It also sends it when the AMS sync links a spool to a slot, and to an assigned slot that shows no amount. These go out only while no print is running: a spool loaded during a print gets its weight after the print. If Spoolman can't be reached, the weights wait and are sent once it answers again.
+
+A slot keeps its spool for a while after the spool comes out, and until the end of a running print, so the spool put back may be a different one. For a Bambu Lab spool, Bambuddy sends the weight again only when the spool's tag is the one Spoolman has for the spool assigned to the slot. A spool without a tag gets the assigned spool's weight, so put each one back in its own slot.
+
+!!! note "The printer shows a rounded-down percentage"
+    The printer keeps the weight as a percentage of the spool and rounds it down: 965 g of a 1000 g spool shows as 96%. **Sync Spoolman Weights from AMS** keeps Spoolman's 965 g while the printer still shows 96%, rather than replacing it with 960 g. The same goes for a weight sent in whole grams (559.6 g goes out as 560 g, which shows as 56%), and on every printer.
 
 ### Opening Linked Spools
 

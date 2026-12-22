@@ -24,7 +24,7 @@ Get notified about print events via WhatsApp, Telegram, Discord, Email, Home Ass
 | **Gotify** | :material-star::material-star-outline::material-star-outline: Easy | Push from your own Gotify server, per-event priority |
 | **Telegram** | :material-star::material-star::material-star-outline: Medium | Via Telegram Bot |
 | **Email** | :material-star::material-star::material-star-outline: Medium | SMTP email |
-| **Home Assistant** | :material-star::material-star-outline::material-star-outline: Easy | HA dashboard or mobile push via any notify service, with custom data fields and automatic photo attachment |
+| **Home Assistant** | :material-star::material-star-outline::material-star-outline: Easy | HA dashboard or mobile push via any notify service, with custom data fields and automatic photo attachment, or any HA service as an action |
 | **Webhook** | :material-star::material-star::material-star: Flexible | Custom HTTP POST |
 
 ---
@@ -132,6 +132,7 @@ Professional push notification service:
 | **User Key** | From Pushover account |
 | **API Token** | From your Application |
 | **Priority** | Message priority, `-2` (lowest) to `2` (Emergency). Defaults to `0` (normal). |
+| **Notification Sound** | Optional. Pick one of Pushover's [built-in sounds](https://pushover.net/api#sounds) from the suggestions (`cashregister`, `siren`, `spacealarm`, ...; clear the field to see them all) or type the name of a custom sound you uploaded to your Pushover account. Leave it empty to keep the sound set on your device. |
 
 !!! warning "Emergency priority (2)"
     Priority `2` is Pushover's **Emergency** level: the notification keeps re-alerting on your device until you acknowledge it. Pushover requires two extra parameters for this, and Bambuddy exposes them **only when you set Priority to `2`**:
@@ -142,6 +143,9 @@ Professional push notification service:
     | **Emergency Expire (s)** | When Pushover stops re-alerting if never acknowledged | 30–10800 s (max 3 h) | 3600 s |
 
     Values outside the allowed range are clamped automatically. These fields have no effect at any other priority.
+
+!!! tip "Custom sounds"
+    Pushover lets you upload your own sounds to your account on the [Pushover website](https://pushover.net/). Enter the sound's name exactly as Pushover shows it there; Bambuddy sends it to Pushover as is. A custom sound must belong to the Pushover account that owns the application whose **API Token** you entered. After typing a name, click **Test Configuration** to check that the test notification arrives with the sound you expect.
 
 ---
 
@@ -524,7 +528,7 @@ Notifications appear as persistent notifications in your HA dashboard.
 
 `ttl: 0` + `priority: high` make Android pushes arrive immediately; `channel` creates a dedicated Android notification channel so you can give printer alerts their own sound. See the [HA Companion notification docs](https://companion.home-assistant.io/docs/notifications/notifications-basic/) for all supported keys. Leave the field empty when using the default persistent notification — it doesn't accept custom data.
 
-The field is passed to Home Assistant exactly as you write it, so **anything the notify service accepts works here** — including nested objects and lists, not just the flat values above. Action buttons are the common case:
+The field is passed to Home Assistant as you write it, apart from [placeholders](#placeholders-in-the-data-field), so **anything the notify service accepts works here** — including nested objects and lists, not just the flat values above. Action buttons are the common case:
 
 ```json
 {
@@ -548,6 +552,36 @@ Two things decide whether those buttons appear and do anything, and neither is s
 
 !!! tip "Photo attachment"
     When a camera snapshot is available, Bambuddy merges an `image` key into the service call's `data` object automatically — HA's `notify.mobile_app_*` services fetch that URL and attach it to the push notification. This **only happens when you've set a custom Home Assistant Service** above; the default persistent-notification dashboard has a strict schema that rejects fields it doesn't recognize, so nothing is attached there (you'd need `{finish_photo_url}` in the template body instead — see [Finish Photos](#finish-photos)). A `data.image` you set yourself in the Data field always wins over the auto-attached one. Also requires **External URL** to be set in **Settings** > **Network**, since HA fetches the image itself rather than the browser loading it.
+
+#### Placeholders in the Data field
+
+Text values in the **Data (JSON)** field can use the same variables as the message templates, such as `{printer}`, `{filename}` or `{job_name}`. They are filled in for each event, so the JSON stays valid whatever a printer or file is called. Only text values are filled, numbers and `true`/`false` are sent as written. A placeholder the event has no variable for is sent as written, and a test sends all of them as written.
+
+#### Run a Home Assistant action
+
+Set **Mode** to **Action** to call any Home Assistant service when an event fires, not just a notify service. In this mode Bambuddy sends only the **Data (JSON)** object, without a title, message or photo, which services like `light.turn_off` or `script.turn_on` would reject. A **Home Assistant Service** is required in this mode. **Attach Photo** and **Daily Digest** are switched off: an action runs once on each event it is enabled for.
+
+Turn the printer room light off when a print finishes (enable only **Print Completed**):
+
+- **Home Assistant Service:** `light.turn_off`
+- **Data (JSON):** `{"entity_id": "light.printer_room"}`
+
+Run a script after a print and tell it what was printed:
+
+- **Home Assistant Service:** `script.turn_on`
+- **Data (JSON):**
+
+```json
+{
+  "entity_id": "script.after_print",
+  "variables": {"printer": "{printer}", "file": "{filename}"}
+}
+```
+
+The script reads them as `{{ printer }}` and `{{ file }}`. Delays, conditions and schedules belong in the Home Assistant script or automation: Bambuddy only tells Home Assistant that the event happened.
+
+!!! note "One action per provider"
+    A provider calls one service. For a different action on a different event, add another Home Assistant provider with its own events. Testing the provider, including **Test All**, runs the action for real, so test a `switch.turn_off` on a printer's plug only when the printer is idle.
 
 ---
 
@@ -579,6 +613,8 @@ All webhook payloads use a standardized format with `title`, `message`, `timesta
   "filament_details": "AMS-A T1 PLA: 15.2g"
 }
 ```
+
+When Bambuddy knows who sent the job, print events also carry `submitted_by`, and `submitted_by_email` if an admin allowed it (see [Variables](#variables)). When nobody is known, the fields are left out.
 
 **Failed/stopped prints** include additional fields:
 
@@ -652,10 +688,12 @@ When a camera snapshot is available (e.g. First Layer Complete, Print Started, P
 | **Print Failed** | Print fails or errors (includes scaled filament usage and progress) |
 | **Print Stopped** | Manual cancellation (includes scaled filament usage and progress) |
 | **Plate Clear Required** | A print reached a terminal state and the queue is gated until the build plate is confirmed clear. Off by default — it fires after every print, at the same moment as Print Completed. Also published over [MQTT](mqtt.md). |
+| **Plate Changer Empty** | A printer's plate changer used its last plate, so the queue sends it nothing until someone presses **Refilled / Emptied** on the printer card. **On by default.** It only fires for printers that have a [plate changer capacity](printer-control.md#plate-changer-capacity), so providers hear nothing new until you set one. |
 | **Outcome Confirmation** | A completed print that opted in to [outcome confirmation](archiving.md#post-print-outcome-confirmation) asks for its good/reject verdict. On **ntfy** and **Telegram** the notification carries Good/Reject buttons that answer it directly; every other channel, Pushover, Bark and Gotify included, gets a link that opens the outcome dialog in Bambuddy. Set *External URL* so these links work from a phone — without it they point at `APP_URL`, which defaults to `localhost`. Telegram can take a 👍 / 👎 reaction on the message instead, which needs no External URL — see [Verdict mode](#verdict-mode). The one-tap verdict links are also available as `{good_url}` / `{reject_url}` for your own templates, but the default body leaves them out, because anything that opens links in a message (a preview card, a mail scanner) would reach them. On by default — it only ever fires for prints where you enabled *Ask for Outcome*, so this toggle just mutes a channel. |
 | **Missing Spool Assignment** | Print started with required AMS trays that have no assigned spool (off by default) |
 | **First Layer Complete** | First layer finished — check adhesion remotely (includes camera snapshot) |
 | **Pause Coming Up** | A pause added in the slicer is a few minutes away, so you can be at the printer for it (inserts, magnets, a colour swap). Sent once per pause, 5 minutes before by default, while the printer runs at Standard speed; set the minutes under **Settings** > **Notifications** > **Pause Heads-Up** (1-120). Off by default. |
+| **Print Paused** | The print stopped for a pause on purpose: a pause added in the slicer, or someone pressed **Pause** ([#2986](https://github.com/maziggy/bambuddy/issues/2986)). The message gives Bambu's own text for it, which says which of the two it was, and a camera snapshot. Off by default. These pauses used to arrive as a **Printer Error**; they no longer do, whether this event is on or not. The printer card still lists the pause as a problem while the print is paused. |
 | **Bed Cooled** | Bed temperature dropped below threshold after print (configurable in Settings) |
 | **Progress Milestones** | At 25%, 50%, 75%, counted from the first printed layer. Some printers report a meaningless percentage while they heat and calibrate, so nothing fires before layer 1. A printer that reaches layer 1 already past a milestone sends that one milestone then. |
 
@@ -664,7 +702,7 @@ When a camera snapshot is available (e.g. First Layer Complete, Print Started, P
 | Event | Description |
 |-------|-------------|
 | **Printer Offline** | Connection lost |
-| **Printer Error** | A new HMS fault, with the description Bambu publishes for it on your printer model. Faults Bambu publishes no text for, and notices that don't need you (such as "The top cover is open"), are not sent; see [HMS Error Monitoring](monitoring.md#error-details). Also used for smart plug [power alerts](smart-plugs.md#power-alerts). |
+| **Printer Error** | A new HMS fault, with the description Bambu publishes for it on your printer model. Faults Bambu publishes no text for, and notices that don't need you (such as "The top cover is open"), are not sent, and a pause on purpose is [Print Paused](#print-events) instead; see [HMS Error Monitoring](monitoring.md#error-details). Also used for smart plug [power alerts](smart-plugs.md#power-alerts). |
 | **AI Failure Detection** | The selected [Failure Detection](failure-detection.md) provider detected a possible print failure. Obico uses the configured sensitivity threshold; OctoEverywhere uses warning/pause suggestions at the configured confidence level. Both include the camera frame that triggered the alert when **Attach Photo** is enabled and the notification channel supports it. Enable this event on each notification provider that should receive AI alerts and check its printer filters. Off by default. |
 | **Printer Sensor Alert** | A [Home Assistant sensor](sensors.md#printer-sensors) bound to a printer entered its alert state — an enclosure door opened, a chamber ran hot. Fires on the transition in, not repeatedly. Off by default. Storage-location sensors have their own event, below. |
 | **Low Filament** | A spool assigned to an AMS slot or external holder dropped below its [low-stock threshold](inventory.md#additional-section): the same global percentage (default 20 %) and per-spool override that drive the inventory's Low Stock count, so the alert and the card agree. Remaining filament comes from the spool's weight, never the AMS remain percentage. Sent once per spool and slot; it can fire again after the spool goes back above the threshold. Slots with no assigned spool never alert. Off by default. |
@@ -678,7 +716,51 @@ When a camera snapshot is available (e.g. First Layer Complete, Print Started, P
 | **AMS Temperature High** | AMS temperature exceeds the [alarm threshold](ams.md#temperature-alarm-threshold) — a separate value from the Fair display band, falling back to it when unset. Silent while the unit is drying — see below. |
 | **AMS-HT Humidity High** | AMS-HT humidity exceeds threshold |
 | **AMS-HT Temperature High** | AMS-HT temperature exceeds the [alarm threshold](ams.md#temperature-alarm-threshold). Silent while the unit is drying — see below. |
+| **AMS Drying Complete** | An AMS drying cycle ran to completion. **Off by default** for new and existing providers. Includes the printer, AMS unit, and duration and target temperature when known. Stopped or detected power-interrupted cycles do not send this notification. |
 | **Auto-Drying Suspended** | Bambuddy stopped automatically drying an AMS unit because repeated cycles brought the humidity no lower. **On by default** — it reports that Bambuddy has stopped acting, so silence would read as "still drying". Fires once per unit; the suspension lifts on its own when the reading falls. See [the threshold floor](ams.md#drying-threshold-floor). It also fires when two cycles in a row [never ran](ams.md#drying-not-running), using the **Auto-Drying Not Heating** template. |
+
+### AMS drying completion
+
+To enable this event, go to **Settings > Notifications**, add or edit a provider,
+and turn on **AMS Drying Complete**. You can also open an existing provider's
+**Event Settings** and enable it under **AMS Alarms**. The same
+switch covers drying on every unit with a dryer: AMS 2 Pro, AMS-HT, and the
+H3C's AMS 3H and P3C's AMS 3P. All supported notification
+providers can deliver it, with the provider's printer filter, quiet hours and
+daily digest settings applied as usual.
+
+The event type is `ams_drying_complete`; its provider setting is
+`on_ams_drying_complete`. It uses the same completion rule as spool drying
+records: the last observed countdown must have at most five minutes left, and
+the existing power-loss detector must not have classified the cycle as
+interrupted. This includes cycles started on the printer or in Bambu Handy.
+A spool can still be marked dried after a partial cycle that ran for at least
+half its length; that does not send a successful completion notification.
+A stop sent by Bambuddy always suppresses this notification. For stops made on
+the printer or in Bambu Handy, the shared five-minute rule applies when the
+firmware provides no separate stop reason. Smart-plug auto-off settings are
+unchanged.
+
+Customize the **AMS Drying Complete** template under **Templates**. The default
+message is:
+
+```text
+{printer} {ams_label}: drying complete (duration: {duration} h, temperature: {temperature}°C)
+```
+
+| Variable | Value |
+|----------|-------|
+| `{printer}` | Printer name |
+| `{ams_label}` | Unit label, for example `AMS-A`, `HT-A` or `AMS 3H` |
+| `{duration}` | Hours actually dried, rounded to one decimal, matching the spool record; `?` when unknown |
+| `{temperature}` | Target temperature in °C; `?` when unknown |
+| `{timestamp}` | Notification time in the server's local timezone |
+| `{app_name}` | `Bambuddy` |
+
+Duration is known when Bambuddy watched the start or started the cycle itself.
+Target temperature is known for cycles started by Bambuddy; it is not inferred
+from the unit's temperature after drying. Missing telemetry does not prevent a
+completed cycle from notifying, and appears as `?` in the default message.
 
 ### Inventory Events
 
@@ -712,10 +794,13 @@ When a camera snapshot is available (e.g. First Layer Complete, Print Started, P
 | **Job Added** | Off | Job added to queue, from any source (print dialog, File Manager, webhook, virtual printer, pipeline run, order dispatch). Several jobs added at once are one message per printer |
 | **Job Assigned** | Off | Model-based job assigned to a printer |
 | **Job Started** | Off | Queue job started printing |
-| **Job Waiting** | **On** | Job waiting for filament (actionable) |
+| **Job Waiting** | **On** | Job waiting for filament (actionable). With [Loaded Filament First](print-queue.md#loaded-filament-first) on, it is sent once per job: when the job gets priority after its maximum wait, or, with no limit, when it starts waiting |
+| **Filament Out of Stock** | Off | A queued job waits for a forced color with none left in the inventory. Only sent while **Show inventory colours** is on (see [Inventory Colours](print-queue.md#inventory-colours)). Sent once per job, when its waiting reason first says so. **Job Waiting** already carries the same text, so turn this on only if you want it as its own message |
 | **Job Skipped** | **On** | Job skipped due to previous print failure |
 | **Job Failed** | **On** | Job failed to start (upload error, etc.) |
 | **Queue Complete** | Off | All queued jobs finished |
+
+For a job for **Any [model]** the **Filament Out of Stock** event has no printer yet, so it goes to providers set to "All" (see [Per-Printer Filtering](#per-printer-filtering)). A job pinned to a printer reaches the providers of that printer.
 
 !!! tip "Actionable Queue Notifications"
     The most important queue notifications (Waiting, Skipped, Failed) are enabled by default because they require user action - load the right filament, check why a print failed, etc.
@@ -829,6 +914,8 @@ Insert dynamic content with `{variable}`:
 
 - `{printer}` - Printer name
 - `{filename}` - Print filename
+- `{submitted_by}` - Username of who sent the job, from the web UI or from a slicer signed in with their own access code. Empty when nobody is known, e.g. a print started on the printer itself
+- `{submitted_by_email}` - That user's email. Lets a webhook bridge turn the user into a chat mention (e.g. Slack `users.lookupByEmail`). Empty unless an admin turns on **Submitter's email in notifications** in **Settings** > **Notifications** (off by default), because anyone who can edit templates or providers could send it to a server of their choosing. Also empty when the user has no email
 - `{duration}` - Print time
 - `{filament_grams}` - Total filament used in grams (scaled by progress for failed/stopped prints)
 - `{filament_details}` - Per-filament breakdown (e.g., "PLA: 15.2g" or "PLA: 10.0g | PETG: 5.0g")
@@ -870,6 +957,12 @@ Both detection providers use the same default template, which shows the provider
 - `{eta}` - Clock time of the pause
 - `{layer}` - Layer the printer pauses at
 - `{total_layers}` - Total layer count
+
+**Print Paused:**
+
+- `{printer}` - Printer name
+- `{filename}` - Print filename
+- `{reason}` - Bambu's text for the pause, e.g. "Printing paused due to the pause command added to the printing file."
 
 **Bed Cooled:**
 
@@ -920,6 +1013,7 @@ The default message bodies include `{subtype}` and `{color}` (the titles still s
 - `{humidity}` - Humidity level
 - `{ams_label}` - Which unit (e.g. "AMS-A")
 - `{threshold}` - The configured threshold the reading is measured against
+- `{duration}` / `{temperature}` - Hours dried and target temperature in °C for **AMS Drying Complete**; `?` when unknown (see [AMS drying completion](#ams-drying-completion))
 - `{cycles}` - Drying cycles that ended above the threshold (Auto-Drying Suspended), or whose timer stood still (Auto-Drying Not Heating)
 
 **Outcome Confirmation:**
@@ -929,6 +1023,17 @@ The default message bodies include `{subtype}` and `{color}` (the titles still s
 - `{confirm_url}` - Link that opens the outcome dialog for this print in Bambuddy (used by the default template)
 - `{good_url}` / `{reject_url}` - Single-use links that record Good or Reject after a confirmation click. Keep them out of channels that build link previews or scan links; see [What a One-Tap Link Does](archiving.md#what-a-one-tap-link-does)
 - `{finish_photo_url}` - Finish photo, when one was taken
+
+**Filament Out of Stock:**
+
+- `{job_name}` - Name of the queued job
+- `{target_model}` - Printer model the job is queued for (empty for a job pinned to a printer)
+- `{filament}` - The forced filament(s) with none left, e.g. "PLA (Earth Brown)"
+
+**Plate Changer Empty:**
+
+- `{printer}` - Printer name
+- `{capacity}` - The printer's plate changer capacity
 
 **Common:**
 

@@ -319,6 +319,15 @@ For production use, run Bambuddy as a system service that starts automatically.
         upgrade, so macOS sees a new application. Enable it under **System
         Settings > Privacy & Security > Local Network**.
 
+        The same thing happens after Bambuddy has been running for a while if it was
+        started from a terminal inside another app (an editor's or IDE's built-in
+        terminal, for example). macOS lends Bambuddy that app's Local Network
+        permission, and takes it back when the app quits or restarts: within about
+        half a minute every connection to the printer fails with "No route to host"
+        and stays that way until Bambuddy is restarted. Start Bambuddy from
+        Terminal.app, or run it under launchd with a signed Python as described
+        above, so it does not depend on another app staying open.
+
 ---
 
 ## :material-tune: Configuration
@@ -377,7 +386,7 @@ Ensure your firewall allows these connections:
 
 ---
 
-## :material-shield-lock: Reverse Proxy
+## :material-shield-lock: Reverse Proxy and HTTPS { #reverse-proxy }
 
 Bambuddy serves plain HTTP on port 8000. Put a reverse proxy in front of it to add HTTPS, a friendly hostname, or to expose it over the internet. This applies equally to the quick-install, manual, and Docker deployments — only the upstream target changes (`localhost:8000` for host installs, the container name for Docker Compose).
 
@@ -485,7 +494,7 @@ docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 
 ---
 
-## :material-update: Updating
+## :material-update: Updating Bambuddy { #updating }
 
 !!! warning "One-time note for 0.2.2.x → 0.2.3"
     The in-app **Update** button does not reliably perform this specific
@@ -532,7 +541,7 @@ schema migrations run automatically on startup.
 The repository includes pre-built frontend files. To build from source:
 
 ```bash
-# Install Node.js 18+ first
+# Install Node.js 22.12+ first
 cd frontend
 npm install
 npm run build

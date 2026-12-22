@@ -28,7 +28,7 @@ uninstall it.
   can override per-import via the folder picker).
 - **Save & Slice in Bambu Studio / OrcaSlicer** — same as Save, plus
   hands the file off to your slicer. Which slicer depends on
-  **Settings → Workflow → Slicer**: with **Use Slicer API** on, the
+  **Settings → Workflow → Slicer & Pipelines → Slicer**: with **Use Slicer API** on, the
   in-app SliceModal opens against the API sidecar (**Preferred
   Slicer**); with it off, the desktop slicer set under **Open in
   Slicer** receives the URI handoff. The button label tracks whichever
@@ -106,6 +106,43 @@ See [Cloud Profiles](cloud-profiles.md#when-the-sign-in-expires).
 6. After import, each plate row gets an inline action strip with
    **View in File Manager**, **Open in Bambu Studio**, **Open in
    OrcaSlicer**, and a trash button to delete it again.
+
+### Open a Link in Bambuddy
+
+A MakerWorld link can be handed to Bambuddy instead of pasted
+([#3517](https://github.com/maziggy/bambuddy/issues/3517)). Bambuddy opens
+the **MakerWorld** tab and resolves the model, as if you had pasted the link
+and clicked **Resolve**. Importing, slicing and printing stay yours to start.
+The link is then taken out of the address, so reloading the page does not
+resolve it again.
+
+```text
+https://<your-bambuddy>/model-sources?url=<MakerWorld link, URL-encoded>
+```
+
+- `?text=` works too, with the link anywhere in the text, as share sheets
+  send it ("Check out this model ... https://makerworld.com/...").
+- If you are not signed in, you sign in first and then land on the model.
+- Use it in browser bookmarks, Home Assistant dashboards or other tools.
+
+**Android:** install Bambuddy as an app (Chrome menu → **Install app**,
+or **Add to Home screen** in older versions). Bambuddy then appears in the share sheet: in
+MakerWorld, tap **Share → Bambuddy**. Chrome installs web apps only from
+an HTTPS address, so this needs Bambuddy on HTTPS; on a plain HTTP address,
+use the link above.
+
+**iPhone and iPad:** iOS doesn't let web apps into the share sheet, but a
+Shortcut can open the link:
+
+1. In the **Shortcuts** app, create a shortcut and turn on **Show in
+   Share Sheet**, receiving **URLs**.
+2. Add **URL Encode** on the **Shortcut Input**.
+3. Add **URL** with
+   `https://<your-bambuddy>/model-sources?url=` followed by the
+   **URL Encoded Text**.
+4. Add **Open URLs**.
+
+In MakerWorld, tap **Share** and pick the shortcut.
 
 ---
 

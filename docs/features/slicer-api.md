@@ -112,7 +112,7 @@ On an ARM64 host, set up emulation first and add one line to `.env` before runni
 
 Then in Bambuddy:
 
-1. **Settings &rarr; Workflow &rarr; Slicer**
+1. **Settings &rarr; Workflow &rarr; Slicer & Pipelines &rarr; Slicer**
 2. Pick your **Preferred Slicer** (OrcaSlicer or Bambu Studio) &mdash; this drives the API sidecar.
 3. Toggle **Use Slicer API** on
 4. Paste the **Sidecar URL** for the chosen slicer (defaults to `http://localhost:3003` for OrcaSlicer, `http://localhost:3001` for Bambu Studio)
@@ -198,8 +198,10 @@ Background task forwards source file + presets to the sidecar
 Resulting .gcode.3mf saved to Bambuddy library / archives
     │
     ▼
-Toast: "Slice complete" + library/archives list refreshes automatically
+Toast: "Sliced …" with Add to queue + library/archives list refreshes automatically
 ```
+
+**Add to queue** on that toast opens the normal print dialog for the new file (see [From a Finished Slice](print-queue.md#from-a-finished-slice)); it works for slice-all too, which produces one multi-plate file.
 
 Jobs survive the lifetime of the Bambuddy process (kept in-memory for 30 minutes after completion). Restart Bambuddy and in-flight jobs are lost.
 
@@ -295,6 +297,28 @@ A profile that states a different material from the spool is never matched. Spoo
 
 Which printers you see here follows [printer access](authentication.md#printer-access), and the checkboxes only appear for users who may see printer status.
 
+### Adding a filament
+
+**Add filament**, below the filament rows, adds a slot the file doesn't have, with its own profile, colour and **Pick** button like any other row. Use it, for example, to print a single-filament PETG model with a PLA support interface without opening a desktop slicer first. It works for 3MF, STL and STEP files, up to 16 filaments, and is hidden with [Slice as designed](#slice-as-designed-keep-the-files-embedded-settings).
+
+To print with an added slot, pick it under **Process settings**, as the **Support/raft base** or **Support/raft interface** filament, or in a filament picker on the **Multimaterial** page; the process preset can set these too. In a 3MF, an added slot that nothing prints with is left out of the slice, and its row says it won't be included. A slot below one that is used stays, so slot numbers don't shift. An STL or STEP file keeps every slot. On an H2D or X2D an added slot gets a **Nozzle** choice like the file's own slots.
+
+Only the last added slot can be removed, and not while a process setting prints with it: change that setting first.
+
+When slicing, Bambuddy adds the new slots to the 3MF's project settings, since the slicer crashes when it is given more filament profiles than the project has. The slicer then works out the purge volumes from the slot colours, as Bambu Studio and OrcaSlicer do when you add a filament there. [Pipelines](slicer-pipelines.md) keep added slots, but not the dialog's process settings. To reuse a setup such as a PLA interface on a PETG print, save a process preset that sets the interface filament and use it in the pipeline.
+
+### Mixed colours (P3C/H3C)
+
+A Bambu Studio project with [mixed colours](print-queue.md) slices in Bambuddy too, from the library or an archive, sliced or not, with the **Bambu Studio** sidecar ([#3919](https://github.com/maziggy/bambuddy/issues/3919)). The filament rows are the project's physical filaments only; its mixed colours are listed under them as in the print dialog, and print from those rows.
+
+- **Tune** opens a mixed colour's shares for this slice: a slider for two filaments, a field per filament for three or more (the last one takes the rest), or the start and end of a gradient. Every share stays at 1% or more. The new colour shows next to the old one, worked out the way Bambu Studio works it out. Use it to tone down a colour that printed too strong, without going back to Bambu Studio
+- Change a filament's colour in its row and every mixed colour made from it changes with it, as in Bambu Studio
+- The changes go into the copy that is sliced. The library file or archive keeps its own mix, and closing the dialog or picking another plate drops them. [Pipelines](slicer-pipelines.md) don't keep them
+- With **mixed-colour sublayers** off, a gradient prints as alternating 50/50 layers. The dialog says so above the mixes when a plate prints a gradient, and **Turn it on** switches the setting on for this slice. The setting is **Mixed-color sublayer** under Multimaterial › Advanced in the process settings: a project's own value starts ticked, because the slicer keeps it anyway, and unticking it slices with the preset's value. With sublayers on and a variable layer height in the project, it repeats Bambu Studio's warning that print quality may suffer
+- **Add filament** puts the new filament after the project's physical ones, and the mixed colours move up one slot, as in Bambu Studio. The slicer's own remap renumbers every object, part and painted area, which needs a Bambu Studio sidecar from the same release as this change; an older one is refused with a message
+- OrcaSlicer has no mixed colours: with OrcaSlicer picked in Settings, the dialog says so and won't slice the project
+- With **Use the file's built-in settings**, the slice uses the project's own filaments and settings: a colour picked in a row doesn't change the mixed colours, **Tune** still works, and there is no **Turn it on**, since the project's own sublayer value applies
+
 ### Re-slicing for a different printer
 
 The **Printer** dropdown defaults to the printer the source 3MF was prepared for, but is not constrained to it. A 3MF sliced for an X1C can be re-sliced for an H2D (or any other model), and vice versa &mdash; pick the target printer and slice as normal. The slicer regenerates the G-code from scratch using the target printer's bed size, kinematics, nozzle count, and start/end G-code; only the model geometry and paint/colour assignments carry over from the source file.
@@ -318,7 +342,54 @@ So before slicing a single plate, Bambuddy replaces every unused slot's profile 
 - *"the temperature difference of the filaments used is too large"* &mdash; an ABS default sitting next to the PLA the plate actually prints with.
 - *"filament preset (slot N) is not compatible with printer …"* &mdash; a profile saved for another printer (e.g. an `@Bambu Lab H2D` filament baked into the source file) sitting in a slot your plate ignores.
 
-This applies to every single-plate slice, not just cross-class re-slices. Slicing **all plates** skips it: across the whole project every defined slot is used by some plate, so each one's profile is honoured as picked.
+A slot the slice prints supports or a region with counts as used, even when no object on the plate is painted with it: the **Support/raft base** and **Support/raft interface** filaments while supports are on, and the wall, surface and infill filaments of the **Multimaterial** page. These are read from the settings the slice really runs with, so a slot you pick in the dialog's **Process settings** is kept and its dropdown opens, and a slot you set back to **Default**, or supports you switch off, no longer count ([#3736](https://github.com/maziggy/bambuddy/issues/3736)). On a dual-nozzle printer the same slots decide which filaments are planned onto the second nozzle.
+
+This applies to every single-plate slice, not just cross-class re-slices. Slicing **all plates** skips it: across the whole project every defined slot is used by some plate, so each one's profile is honoured as picked. With [One file per plate](#one-file-per-plate) each plate is sliced on its own, so it applies again, plate by plate.
+
+A slot the slice requests beyond the file's own, from [Add filament](#adding-a-filament), a pipeline or the API, is left out when nothing prints with it. Slots below one that is used stay, so slot numbers don't shift; an STL or STEP file keeps every slot.
+
+### Multi-colour slices on dual-nozzle printers
+
+By default the slicer CLI puts every filament of a multi-colour job on one nozzle, so an H2D or X2D swaps filament at every colour change while the other nozzle stays cold. Bambuddy checks the spools loaded on the second nozzle, and if one of them is the same material and colour as one of the job's filaments, that filament is sliced on the second nozzle. On one two-colour plate this took the print from 2h29m to 1h54m.
+
+The spools are read from the printers you may use. An archive re-slice, or a pipeline aimed at one printer, reads only that printer; any other slice reads every printer of that model you may use.
+
+Material and colour both have to match, so set the [colour swatch](#filament-colour) to the spool you have loaded. A clear spool does not match black, and a support filament only matches a support spool. Nothing changes for single-colour jobs, single-nozzle printers, the H2C, when none of the job's filaments is loaded on the second nozzle, or when you use [the file's built-in settings](#slice-as-designed-keep-the-files-embedded-settings). If the slicer refuses the map (the second nozzle cannot reach the whole bed), the slice is retried once without it, unless the map put a filament on the [nozzle of the right size](#two-nozzle-sizes-on-a-dual-nozzle-printer).
+
+A project saved by Bambu Studio 2.x also gets the map in its plate settings, which Bambu Studio reads before the command line. A plate you already mapped by hand in Bambu Studio (Manual) keeps your map.
+
+The map is saved into the sliced file. If you print that file later with other spools loaded, or you have more than one printer of the same model and the map came from a spool that is only loaded on another one, dispatch waits for that filament instead of printing the wrong colours.
+
+The slice endpoints also accept an optional `filament_map`, one extruder per entry in `filament_presets`: 1 (left), 2 (right), or 0 to let Bambuddy pick that filament's side (for example `[1, 2]` or `[0, 2]`). A side you send as 1 or 2 is used as given; all 0 is the same as no map. The map needs a sidecar image that supports it; an older one ignores it and slices as before.
+
+### Two nozzle sizes on a dual-nozzle printer
+
+An H2D or X2D can carry two nozzle sizes, say 0.2 mm on the left and 0.4 mm on the right. The slicer prints from the left nozzle unless it is told otherwise, so a slice with `Bambu Lab H2D 0.4 nozzle` used to come out as G-code for a 0.4 mm nozzle printed through the 0.2 mm one ([#3814](https://github.com/maziggy/bambuddy/issues/3814)).
+
+Bambuddy now reads the nozzle sizes of the printer the slice is for: the target printer when there is one (an archive re-slice, a pipeline aimed at one printer), otherwise every online printer of that model you may use. A filament that would print on a nozzle of another size than the printer profile's is moved to the other side when that one has the right size. This applies to single-colour slices too, and to a plate mapped by hand in Bambu Studio: only the filaments on a nozzle of the wrong size move, the rest of that map stays. When neither nozzle has the profile's size, nothing moves, and the start check below stops the print. When several printers of the model call for different sides (one has 0.2 mm on the left, another on the right), nothing moves either: no one file suits both, and a job queued for **Any H2D** goes to the printer whose nozzles fit it.
+
+When the sizes leave the side open (both nozzles 0.4 mm, say), a plate that prints **one filament** goes to the nozzle that has that filament loaded, matched on material and colour, on every printer the slice reads. Without that it stayed on the slicer's default, the left nozzle, and with the AMS feeding the right one the job waited for filament on the left. A plate a designer mapped by hand to a side without the filament moves the same way. A filament loaded on both sides, on neither, or on different sides of different printers keeps the left nozzle, and a side you pick yourself is never moved. Plates with several filaments are spread by the loaded spools as described above.
+
+The Slice modal shows a **Nozzle** choice under each filament on an H2D or X2D:
+
+- **Auto** (the default) leaves it to Bambuddy. When the nozzle sizes decide the side, it shows it, for example `Auto: Right · 0.4 mm`; otherwise it reads just **Auto**, and Bambuddy keeps the side it plans from the loaded spools.
+- **Left** or **Right** prints that filament from that nozzle. A side you pick also replaces a map saved by hand in a Bambu Studio project.
+
+The sizes come from the same printers the slice reads: an archive's own printer for a re-slice, otherwise the online printers of the model. The modal warns when a filament's side has a nozzle of another size than the printer profile's on one of them, for example `Left: Farm H2D has a 0.2 mm nozzle there, the printer profile is for 0.4 mm.` Nothing is shown on the H2C, which fetches the nozzle each part needs from its rack. [Pipelines](slicer-pipelines.md) keep the choice.
+
+Printing checks each nozzle too: a sliced file that prints from a nozzle of another size than it was sliced for there is stopped before the upload, and a job queued for **Any H2D** only goes to a printer whose nozzles fit the sides the file prints from. See [Nozzle Size](print-queue.md#nozzle-size).
+
+### Nozzle flow (Standard or High Flow)
+
+Most Bambu printers take a Standard or a High Flow nozzle; the A1, A1 Mini and A2L come with one kind only. The slicer has to know which one is fitted: a file sliced for the other kind prints with the wrong speeds, and the printer warns at the start that the nozzle setting does not match the slicing file.
+
+The Slice modal shows a **Nozzle flow** choice below the printer profile, with one choice per nozzle on an H2D. It is preset from the first online printer of that model, by name, that reports its nozzle flow at the profile's nozzle size, and says which printer that was. H2-series printers and the P2S report it; an X1 or P1 does not, so pick the flow yourself there. Change it if you slice for a printer that is offline or has another nozzle fitted.
+
+A slice that does not name a flow (a pipeline run, or an API call) reads it the same way, from the target printer when there is one, and slices for Standard when no printer reports it. Only the nozzles the slice prints from need the profile's size: on an H2D with 0.2 mm on the left and 0.4 mm on the right, a 0.4 mm slice on the right takes the right nozzle's flow, and the left one keeps its own. [The file's built-in settings](#slice-as-designed-keep-the-files-embedded-settings) keep the flow the file was saved with. The H2C changes nozzles during a print, so its rack nozzle is read as the whole rack: when every nozzle of the profile's size, on the carriage and in the dock, has the same flow, that is the flow; when they mix Standard and High Flow, pick it yourself. Its fixed left nozzle is read like any other.
+
+The H3C holds a rack of hotends that each take their own filament, and TPU 2.85 mm prints only on the TPU hotend. With Bambu Studio as the slicer, Bambuddy reads every hotend's type and size from the printer and slices for that rack, as Bambu Studio does, so the TPU lands on the TPU hotend ([#3987](https://github.com/maziggy/bambuddy/issues/3987)). The rack then decides the nozzle flow, and the flow picked in the Slice dialog is not used. The P3C is read the same way. This needs the printer online and a sidecar image that supports it; otherwise the slice is for a single Standard hotend, and the printer refuses a TPU 2.85 mm file.
+
+The slice endpoints also accept an optional `nozzle_volume_type`, one entry per nozzle of the printer profile, `Standard` or `High Flow` (for example `["High Flow"]`, or `["High Flow", "Standard"]` for the left and right nozzle of an H2D). The flow needs a sidecar image that supports it; an older one ignores it and slices for Standard.
 
 ### Slice as designed (keep the file's embedded settings)
 
@@ -370,9 +441,42 @@ Typing your own value into any option always wins over the file's.
 
 Settings the file changed that this panel has no entry for are listed by name under **Other settings from this file** &mdash; they still apply, so they are shown rather than quietly dropped.
 
-Only the process slot is carried; your filament picks are honoured as chosen. The whole thing is hidden on the "Slice as designed" path, which uses the file's embedded settings wholesale instead.
+Only the process slot is carried here; your filament picks are honoured as chosen. What the file changed on its filaments is offered under [Filament settings](#filament-settings) instead. The whole thing is hidden on the "Slice as designed" path, which uses the file's embedded settings wholesale instead.
 
 - **Parameter names and descriptions are in English**, even when the rest of Bambuddy is not. They come verbatim from the slicer's source, and there are several hundred of them; translating them is a separate job from translating Bambuddy's own interface.
+
+### Filament settings
+
+The settings button on each filament row, next to **Pick**, sets a few values of that filament for one slice, without making a filament preset of your own. It is for a filament no preset describes &mdash; a TPU that wants 260 &deg;C, a flow ratio of 0.58, no retraction and 3.2 mm&sup3;/s &mdash; sliced for a printer the file wasn't made for ([#3878](https://github.com/maziggy/bambuddy/issues/3878)).
+
+Every filament the plate prints with has the button, an [added filament](#adding-a-filament) included. It opens the slot's settings right under its row, and closes them again. A number on the button shows how many values the slot changes, also while it is closed, and a red **!** a value that holds up **Slice**. The settings have five fields:
+
+| Field | Unit | Range |
+|---|---|---|
+| **Nozzle temperature** | &deg;C | 165 to 360, whole degrees |
+| **Nozzle temperature, first layer** | &deg;C | 165 to 360, whole degrees |
+| **Flow ratio** | | more than 0, up to 2 |
+| **Retraction length** | mm | 0 to 20 (0 is no retraction) |
+| **Max volumetric speed** | mm&sup3;/s | more than 0, up to 200 |
+
+The temperature limits are Bambu Studio's own: its slicer refuses a whole slice with a nozzle temperature outside them.
+
+- **An empty field keeps the preset's value.** Only the fields you fill in are sent, so a slice with nothing set here is the same as one from before this section existed.
+- **A value out of range is shown on its field**, and **Slice** waits until it is fixed or cleared.
+- **A typed value applies to every nozzle type.** A filament preset for a dual-nozzle printer keeps a value per nozzle type (Standard, High Flow, TPU High Flow); the one you type replaces all of them.
+- **A value from the file keeps its nozzle type.** A dual-nozzle project can hold a different value per nozzle type, such as 240 &deg;C for Standard and 260 &deg;C for High Flow. Carried from the file, each goes to the same nozzle type in the profile you picked; a nozzle type the file has no value for gets the file's first one. The field shows the first. A bundled preset, which Bambuddy sends by name without its nozzle types, gets the file's first value for all of them.
+- **The file's own filament settings are offered.** When the source 3MF's filament in that slot changed any of these five from its preset, each such field is marked *from file* with a tick box, and **Use the file's filament settings** ticks them all. Only the settings the file's filament changed are offered, and only for its own slot. One the file leaves to the printer profile (`nil`), or sets outside the range above, is not offered. Nothing is ticked for you: like the designer's speeds and temperatures under [Settings the file's designer changed](#settings-the-files-designer-changed), they were tuned for the printer the file was made for.
+- **Your value wins.** The file's ticked values are written into the slot's filament profile after the preset, and a value you type after both. Empty a field with the file's value ticked and the file's value is used again; the field shows it greyed.
+- **Kept when Bambu Studio opens the result.** For a stock filament preset, the sliced 3MF lists the settings as changed from it, as it does for process settings.
+- **Per slice, like process settings.** They are not saved to a preset or a pipeline. Picking another plate, or switching **Slice all plates** on or off, gives a new slot list and clears them; adding or removing a filament keeps the other slots' values.
+- **Mutually exclusive with "Slice as designed"**, which loads no filament profiles. The fields grey out while it is on.
+
+From the API, the two parts travel as they do for process settings, on `POST /library/files/{id}/slice` or `POST /archives/{id}/slice`, one entry per slot in the order of `filament_presets`:
+
+- `design_filament_setting_keys` names the settings to carry from the file, for example `[[], ["nozzle_temperature", "filament_flow_ratio"]]`. Like `design_overrides`, only keys are sent: Bambuddy reads the values from the file, and applies a key only where the file changed it for that slot. A slot the file does not have carries nothing.
+- `filament_setting_overrides` holds your own values, for example `[{}, {"nozzle_temperature": 260, "filament_flow_ratio": 0.58}]`, and wins over the file's. The keys are `nozzle_temperature`, `nozzle_temperature_initial_layer`, `filament_flow_ratio`, `filament_retraction_length` and `filament_max_volumetric_speed`. As with `process_overrides`, any other key, a value out of range, or a map past the last filament is left out with a warning in the log, and the slice runs with the rest. The dialog checks the ranges itself and holds **Slice** until a value fits.
+
+The plates endpoints return what the file's filaments changed as `design_filament_setting_overrides`, one map per slot.
 
 ### Auto-orient and auto-arrange
 
@@ -390,6 +494,50 @@ A few things worth knowing:
 - **Cross-class re-slices arrange regardless.** [That case](#cross-class-re-slice-single-nozzle-h2d) needs the arrange pass to avoid the H2D's dead zones, so leaving the box unticked doesn't switch it off there.
 - **Several STLs on one plate.** The sidecar takes one model per slice; to slice separate STLs (or copies of one) together, [combine them into one 3MF](file-manager.md#combine-stls-onto-one-plate-2999) first. The slice modal then opens with auto-arrange already ticked.
 
+### Rotate and move single objects
+
+Below the two checkboxes, the collapsed **Orientation & placement** row lets you turn or move single objects for this slice, as in a desktop slicer. Expand it to load the 3D preview, pick an object in the view or in the object list, and choose **Rotate** or **Move**:
+
+- **Rotate** with the handles in the view, or type exact X, Y and Z angles in degrees. The **&minus;90&deg;** and **+90&deg;** buttons turn the object a quarter at a time.
+- **Move** drags the object across the plate, or takes exact X and Y offsets in millimetres. The height can't be changed, so an object never sinks into the bed or floats above it.
+
+**Reset object** undoes one object's changes, **Reset all changes** undoes all of them. The row shows how many objects you edited, and the edits stay when you collapse it.
+
+- **Every copy is its own object**, also copies of one mesh in a 3MF and copies of an STL [combined onto one plate](file-manager.md#combine-stls-onto-one-plate-2999). A multipart object turns as one piece.
+- **The edits are for this slice only.** The library file or archive is never changed. They work with your presets and with [Slice as designed](#slice-as-designed-keep-the-files-embedded-settings), and **Slice all plates** includes every plate's edits.
+- **Each checkbox locks its own controls.** With **Auto-orient objects** on, the rotation controls are locked; with **Auto-arrange on the plate** on, the move controls are. Your edits stay and come back when you untick the box. A [cross-class re-slice](#cross-class-re-slice-single-nozzle-h2d) arranges anyway, so moves don't apply there either.
+- **An archive needs its un-sliced source.** An archive that only has the sliced file can't be edited here; Auto-orient and Auto-arrange still work for it.
+- **A sliced 3MF can't be edited.** If the 3MF already contains G-code, edit its original model instead.
+
+With the row open, ticking Auto-orient or Auto-arrange shows what the slicer will make of the plate. The preview comes from your slicer sidecar, so it is the real result, not a guess, and it updates when you change the plate, the presets or your edits. If the sidecar fails, the dialog says so.
+
+#### Checks before slicing
+
+With Auto-arrange off, Bambuddy checks the edited objects before anything goes to the slicer:
+
+- An edited object must stay inside the selected printer's bed.
+- It must not overlap another object. The check compares outlines as boxes, so it is a little stricter than the real shapes; touching edges is fine.
+- Objects you didn't edit are left alone. A layout the file already had stays allowed, even where Bambu Studio packed objects closer than their boxes, as long as an edit doesn't push them further into each other.
+
+If the check refuses, move the object or tick **Auto-arrange**, which skips these checks. An object larger than the bed needs turning, scaling down or a larger printer. The check takes the bed size from the printer profile, or from the file with Slice as designed, and never guesses one. A project too large to check (more than 2,000 objects, or millions of vertices around the edited ones) needs splitting or Auto-arrange. The slicer still runs its own checks afterwards.
+
+#### From the API
+
+The slice endpoints, `POST /library/files/{id}/slice` and `POST /archives/{id}/slice`, take an optional `object_rotations` list:
+
+```json
+{
+  "object_rotations": [
+    { "instance_index": 0, "x": 0, "y": 90, "z": 0 },
+    { "instance_index": 1, "x": 15, "y": 0, "z": 45, "translate_x_mm": 10, "translate_y_mm": -4 }
+  ]
+}
+```
+
+`instance_index` is the zero-based position in the 3MF's `<build>` list, not the object id; an STL has one instance, `0`. Angles are in degrees, in printer space, applied X, then Y, then Z, on top of the file's orientation. `translate_x_mm` and `translate_y_mm` move the object from where it is in the file. Fields you leave out stay unchanged. `auto_orient` ignores the angles and `auto_arrange` the moves.
+
+The previews are `POST /library/files/{id}/geometry-preview` and `POST /archives/{id}/geometry-preview`. They take the same body and permissions as the slice endpoints and return the sliced 3MF. Nothing is saved: no file, archive or slice job. Identical requests made at the same time share one slicer run, marked `X-Geometry-Preview-Cache: hit`.
+
 ### Plate picker
 
 For multi-plate 3MFs the modal shows a plate picker first; pick the plate you want to slice, then the preset dropdowns appear for that plate's filament needs.
@@ -400,10 +548,23 @@ Multi-plate projects &mdash; parted statues, multi-part kits, calibration stacks
 
 - Filament dropdowns expand to the *union* of every plate's slot needs (a slot a plate-2 part paints with but plate 1 doesn't is now selectable; without the toggle the modal only showed the picked plate's slots).
 - The action button label flips to "Slice all N plates".
-- The slicer produces a **single `.gcode.3mf`** with every plate's G-code inside (one Bambuddy archive, all plates).
+- The slicer produces a **single `.gcode.3mf`** with every plate's G-code inside (one Bambuddy archive, all plates), unless [One file per plate](#one-file-per-plate) is ticked.
 - Whenever the arrange pass is on &mdash; because you ticked [auto-arrange](#auto-orient-and-auto-arrange), or because this is a cross-class re-slice &mdash; Bambuddy loops per plate behind the scenes (the slicer's `--arrange` is project-wide and would otherwise consolidate every plate's objects onto one bed) and merges the per-plate outputs into one multi-plate 3MF locally. The progress toast shows "Plate 2 of 5 &mdash; Generating G-code (47%)" through the loop. Wall-clock cost is roughly N × the per-plate slice time.
 
 The toggle is hidden on STL / single-plate sources where it'd be meaningless.
+
+#### One file per plate
+
+With **Slice all N plates** on, a second checkbox, **One file per plate**, appears under it ([#2818](https://github.com/maziggy/bambuddy/issues/2818)). Ticked, the plates are sliced one after another and each is saved as its own `.gcode.3mf` instead of one file holding them all:
+
+- The files are named after the source and the plate, e.g. `Project - plate 2.gcode.3mf`, and each holds only that plate's G-code, so each can be queued or printed on its own.
+- From a library file they go to the library, next to the source; from an archive each becomes its own archive, named after the source archive and the plate (`Project - plate 2 (re-sliced)`).
+- A plate with nothing on it is skipped, so the files keep the source's plate numbers.
+- The action button reads "Slice N plates as separate files". While it runs, the progress toast names the plate ("Plate 2 of 3"), and the finished toast says how many files were made. It has no **Add to queue** button then; queue the files from the library or the archives.
+- A failed plate stops the run. The error names the plate ("Plate 2 of 3 failed: ...") and says how many earlier plates were saved; those files are complete and stay.
+- A source with a single plate, and a slice of one chosen plate, make one file as before.
+
+Over the API it is `"one_file_per_plate": true` next to `"plate": 0` in the slice request; the finished job's result lists the files in `library_file_ids` (or `archive_ids` for an archive).
 
 ### How Bambuddy knows the per-plate filament list
 
@@ -486,7 +647,7 @@ takes a long time. Bambuddy polls the sidecar for progress once a second, so a
 heavy model that keeps reporting is left alone however long it needs; the clock
 only runs while nothing is being reported.
 
-**Slicer stall timeout** under **Settings > Workflow > Slicer** sets how long
+**Slicer stall timeout** under **Settings > Workflow > Slicer & Pipelines > Slicer** sets how long
 that silence may last, defaulting to 15 minutes. Raise it if you slice models
 that go quiet for long stretches between progress updates.
 
@@ -620,7 +781,7 @@ The fork's profile resolver walks OrcaSlicer's `inherits:` chain to a root syste
 The same wording also appears when a picked **filament** profile simply belongs to another printer &mdash; the message names the slot: *"filament preset X (slot 1) is not compatible with printer Bambu Lab A1 0.4 nozzle"*. Profiles you saved for a specific printer carry it in their name (`… @Bambu Lab H2D 0.4 nozzle`, `… @BBL H2D`); the slice dialog groups those under **Other printers** so they aren't picked by accident. For slots your plate doesn't use, see [Filament slots your plate doesn't use](#filament-slots-your-plate-doesnt-use).
 
 ### OrcaSlicer mid-2026 CLI breakage
-OrcaSlicer 2.3.2 / 2.4.0-dev have known CLI bugs that block slicing many Bambu-authored 3MFs &mdash; see upstream [SoftFever/OrcaSlicer#12426](https://github.com/SoftFever/OrcaSlicer/issues/12426) (segfault on painted multi-extruder files) and [#13386](https://github.com/SoftFever/OrcaSlicer/issues/13386) (parameter-range strict-validation reject). **Bambu Studio is recommended** until the upstream fixes land &mdash; the `bambu-studio-api` service is a drop-in replacement with the same API surface. Switch via **Settings &rarr; Workflow &rarr; Preferred Slicer**.
+OrcaSlicer 2.3.2 / 2.4.0-dev have known CLI bugs that block slicing many Bambu-authored 3MFs &mdash; see upstream [SoftFever/OrcaSlicer#12426](https://github.com/SoftFever/OrcaSlicer/issues/12426) (segfault on painted multi-extruder files) and [#13386](https://github.com/SoftFever/OrcaSlicer/issues/13386) (parameter-range strict-validation reject). **Bambu Studio is recommended** until the upstream fixes land &mdash; the `bambu-studio-api` service is a drop-in replacement with the same API surface. Switch via **Settings &rarr; Workflow &rarr; Slicer & Pipelines &rarr; Preferred Slicer**.
 
 For 3MF inputs that hit the CLI bugs anyway, Bambuddy automatically retries without `--load-settings` (using the file's embedded settings). The job still completes with `used_embedded_settings: true` flagged in the result.
 
